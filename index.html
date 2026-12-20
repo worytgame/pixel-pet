@@ -150,7 +150,7 @@ input{width:100%;font-size:16px;min-height:44px;padding:8px 10px;border:3px soli
           <li><b>놀이</b>에서 미니게임 3가지(방향 맞히기, 밥 받기, 따라 하기)로 코인을 모아요</li>
           <li>키우는 방식에 따라 어른 모습이 달라져요. 도감을 채워 보세요</li>
           <li>화면 구석에 <b>!</b> 가 뜨면 돌봐 달라는 신호예요</li>
-          <li>창을 닫아도 시간은 흘러요 (최대 30분)</li>
+          <li>창을 닫으면 시간이 1/3 속도로 흘러요 (최대 30분). 비운 사이에 떠나지는 않아요</li>
         </ul>
       </div>
       <div id="pShop" hidden>
@@ -220,8 +220,8 @@ R:["..#..","..##.","#####","..##.","..#.."]
 const ACTS=[['rice','밥'],['candy','간식'],['ball','놀이'],['wash','씻기'],['med','약'],['sleep','잠']];
 const STG={egg:'알',baby:'아기',child:'어린이',adult:'어른',gone:'별나라'};
 const KINDS=[['blob','꿀꿀이','동글 코 꼬마 돼지','돼지'],['cat','냥이','새침한 고양이','냥이'],['chick','삐약이','자라면 멋진 새','삐약'],['bunny','토끼','귀가 쫑긋','토끼']];
-const VARS=[['good','반짝','골고루 정성껏 돌보면'],['chubby','뚱','간식을 아주 많이 주면'],['sporty','날쌘','미니게임을 많이 하면'],['wild','삐딱','돌봄을 자주 놓치면']];
-const HATS=[['bow','리본',8],['beanie','털모자',10],['flower','꽃핀',12]];
+const VARS=[['good','반짝','간식과 놀이를 골고루'],['chubby','뚱','놀이보다 간식을 훨씬 많이'],['sporty','날쌘','간식보다 놀이를 훨씬 많이'],['wild','삐딱','돌봄을 자주 놓치면']];
+const HATS=[['bow','리본',15],['beanie','털모자',20],['flower','꽃핀',25]];
 const FOOD=[['cake','케이크',5,'배부름 +2 · 기분 +1'],['vit','비타민',4,'체력 +2']];
 const GAMES=[['guess','어느 쪽?','펫이 볼 방향 맞히기'],['catch','밥 받기','떨어지는 밥 받기, 똥은 피하기'],['simon','따라 하기','보여 준 순서대로 누르기']];
 const $=id=>document.getElementById(id);
@@ -271,15 +271,15 @@ const varOf=v=>VARS.find(x=>x[0]===v)||VARS[0];
 const vname=(k,v)=>varOf(v)[1]+kindOf(k)[3];
 
 function fresh(name,kind){return{name,kind,stage:'egg',variant:null,age:0,hunger:3,happy:3,energy:4,poop:0,sick:false,sleep:false,weight:5,miss:0,c:{snack:0,play:0},t:{hun:0,hap:0,en:0,poo:0,bad:0,ill:0,rest:0},last:Date.now()}}
-function rates(){return S.stage==='baby'?{hun:40,hap:35,en:70,poo:60}:S.stage==='child'?{hun:55,hap:45,en:90,poo:75}:{hun:70,hap:60,en:110,poo:90}}
-function pickVar(){return S.miss>=6?'wild':(S.c.snack>=6||S.weight>=25)?'chubby':S.c.play>=4?'sporty':'good'}
+function rates(){return S.stage==='baby'?{hun:55,hap:50,en:80,poo:70}:S.stage==='child'?{hun:70,hap:60,en:100,poo:85}:{hun:90,hap:80,en:120,poo:100}}
+function pickVar(){const a=S.c.snack,b=S.c.play;return S.miss>=6?'wild':(a>=6&&a>=b*2)?'chubby':(b>=5&&b>=a*2)?'sporty':'good'}
 function evolve(){
   S.stage='adult';S.variant=pickVar();
   const key=S.kind+'-'+S.variant,isNew=!Mt.found[key];Mt.found[key]=1;saveMeta();
   say(vname(S.kind,S.variant)+'(으)로 진화!'+(isNew?' 도감에 새로 등록!':''),18);sfx('evolve');renderDex();
 }
 
-function step(dt){
+function step(dt,away){
   if(!S||S.stage==='gone')return;
   S.age+=dt;const t=S.t;
   if(S.stage==='egg'){if(S.age>=15){S.stage='baby';S.age=0;say(S.name+'(이)가 태어났어요!',14);sfx('hatch')}return}
@@ -294,7 +294,7 @@ function step(dt){
     t.poo+=dt;if(t.poo>=r.poo&&S.hunger>0){t.poo=0;if(S.poop<4){S.poop++;say('앗, 똥을 쌌어요!');sfx('poop')}}
   }
   if(!S.sick&&(S.poop>=2||S.hunger===0)){t.ill+=dt;if(t.ill>=60){t.ill=0;S.sick=true;S.miss++;say(S.name+'(이)가 아파요. 약이 필요해요!');sfx('sick')}}else if(!S.sick)t.ill=0;
-  if(S.sick||(S.hunger===0&&S.happy===0)){t.bad+=dt;if(t.bad>=300){S.stage='gone';M=null;setLabels();say(S.name+'(이)가 별나라로 떠났어요. 다시 키워 볼까요?',999);sfx('gone')}}else t.bad=Math.max(0,t.bad-dt);
+  if(S.sick||(S.hunger===0&&S.happy===0)){t.bad=away?Math.min(t.bad+dt,200):t.bad+dt;if(t.bad>=300){S.stage='gone';M=null;setLabels();say(S.name+'(이)가 별나라로 떠났어요. 다시 키워 볼까요?',999);sfx('gone')}}else t.bad=Math.max(0,t.bad-dt);
 }
 
 function act(i){
@@ -328,7 +328,7 @@ function guess(d){
 function gameTick(){
   if(!M||M.k!=='guess'||!M.res)return;
   if(++M.n<6)return;
-  if(M.round>=3){finish(M.wins+'/3 맞힘',M.wins);return}
+  if(M.round>=3){finish(M.wins+'/3 맞힘',M.wins*2);return}
   M.round++;M.res=null;M.dir=null;say(M.round+'번째: 어느 쪽일까?');
 }
 const r3=()=>Math.floor(Math.random()*3);
@@ -353,14 +353,14 @@ function upd(dt){
   if(M.k==='catch'){
     M.t+=dt;M.px=Math.max(-2,Math.min(26,M.px+M.dir*24*dt));
     if(M.t<0)return;
-    M.sp-=dt;if(M.sp<=0){M.sp=Math.max(.45,.95-M.t*.02);const r=Math.random();M.items.push({k:r<.22?'poop':r<.35?'candy':'rice',x:Math.floor(Math.random()*34),y:-7,v:9+M.t*.6})}
+    M.sp-=dt;if(M.sp<=0){M.sp=Math.max(.45,.95-M.t*.02);const r=Math.random();M.items.push({k:r<.15?'poop':r<.28?'candy':'rice',x:Math.floor(Math.random()*34),y:-7,v:9+M.t*.6})}
     const a=petSpr(S.kind,S.stage,S.variant),w=a[0].length,top=M.by+firstRow(a),px=Math.round(M.px);
     for(const it of M.items){it.y+=it.v*dt;
       if(!it.done&&it.y+6>=top&&it.y<=top+4&&it.x+6>=px+2&&it.x<=px+w-3){it.done=1;
         if(it.k==='poop'){M.lives--;sfx('no')}else{M.score+=it.k==='candy'?2:1;sfx(it.k==='candy'?'pick':'tick')}}}
     M.items=M.items.filter(it=>!it.done&&it.y<28);
-    if(M.lives<=0)finish('점수 '+M.score,Math.floor(M.score/2),true);
-    else if(M.t>=M.dur)finish('점수 '+M.score,Math.floor(M.score/2));
+    if(M.lives<=0)finish('점수 '+M.score,Math.floor(M.score/5),true);
+    else if(M.t>=M.dur)finish('점수 '+M.score,Math.floor(M.score/5));
   }else if(M.k==='simon'){
     M.t+=dt;if(M.ft>0)M.ft-=dt;
     if(M.phase==='next'){if(M.t>=0){M.seq.push(r3());M.phase='show';M.t=-.3;M.played=-1;M.show=null}return}
@@ -564,7 +564,7 @@ S=store.get();
 if(S&&S.t){
   S.kind=S.kind||'blob';S.c=S.c||{snack:0,play:0};
   if(S.stage==='adult'&&!S.variant){S.variant=pickVar();Mt.found[S.kind+'-'+S.variant]=1;saveMeta()}
-  const away=Math.min((Date.now()-(S.last||Date.now()))/1000,1800);for(let i=0;i<Math.floor(away);i++)step(1);
+  const away=Math.min((Date.now()-(S.last||Date.now()))/1000,1800);for(let i=0;i<Math.floor(away/3);i++)step(1,true);
   begin();say(away>60?'다시 왔군요! '+S.name+'(이)가 기다렸어요':'반가워요!',12);
 }else S=null;
 drawBar();drawKinds();renderDex();
