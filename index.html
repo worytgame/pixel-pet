@@ -229,7 +229,7 @@ body.night #lcd{background:#9dac82}
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-label="자랑 카드">
   <div class="mbox">
     <img id="cardImg" alt="내 펫 자랑 카드">
-    <p class="sub">휴대폰은 이미지를 길게 눌러서, 컴퓨터는 오른쪽 클릭해서 저장할 수 있어요.</p>
+    <p class="sub" id="cardHint">휴대폰은 이미지를 길게 눌러서, 컴퓨터는 오른쪽 클릭해서 저장할 수도 있어요.</p>
     <div class="acts"><button class="btn" id="cardShare" hidden>공유하기</button><a class="btn" id="cardSave" download="pixel-pet.png" href="#">저장하기</a><button class="btn ghost" id="cardClose" style="margin:0">닫기</button></div>
   </div>
 </div>
@@ -682,7 +682,8 @@ function finishGrad(){
   const nm=S.name;toStart();$('sNote').textContent=nm+'(이)가 여행을 떠났어요. 졸업 선물로 '+bonus+'코인을 받았어요! 졸업 앨범은 도감에서 볼 수 있어요.';$('sNote').hidden=false;sfx('win');
 }
 function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
-let cardFile=null;
+let cardFile=null,cardBlob=null,cardName='pixel-pet.png',dl=null;
+if(window.claude&&claude.use)claude.use('downloads').then(d=>{dl=d;if(!d)$('cardSave').hidden=true}).catch(()=>{$('cardSave').hidden=true});
 async function makeCard(p){
   try{await Promise.all([document.fonts.load('700 40px "Galmuri11"'),document.fonts.load('16px "Press Start 2P"')])}catch(e){}
   const c=document.createElement('canvas');c.width=600;c.height=780;const g=c.getContext('2d');
@@ -708,8 +709,9 @@ async function makeCard(p){
   g.fillStyle='#7a5200';g.font='12px "Press Start 2P","Galmuri11",monospace';g.fillText('POCKET PIXEL',300,672);
   g.fillStyle='#fff';g.font='16px "Galmuri11",monospace';g.fillText('worytgame.github.io/pixel-pet',300,744);
   const url=c.toDataURL('image/png');$('cardImg').src=url;$('cardSave').href=url;$('cardSave').download=(p.file||'pixel-pet')+'.png';
-  $('cardShare').hidden=true;cardFile=null;
-  c.toBlob(b=>{try{const f=new File([b],'pixel-pet.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){cardFile=f;$('cardShare').hidden=false}}catch(e){}});
+  $('cardShare').hidden=true;cardFile=null;cardBlob=null;cardName=(p.file||'pixel-pet')+'.png';
+  c.toBlob(b=>{cardBlob=b;try{const f=new File([b],'pixel-pet.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){cardFile=f;$('cardShare').hidden=false}}catch(e){}});
+  $('cardHint').textContent='휴대폰은 이미지를 길게 눌러서, 컴퓨터는 오른쪽 클릭해서 저장할 수도 있어요.';
   $('modal').hidden=false;$('cardClose').focus();sfx('pick');
 }
 $('cardBtn').addEventListener('click',()=>{if(!S||S.stage==='gone')return;const ad=S.stage==='adult';
@@ -717,6 +719,12 @@ $('cardBtn').addEventListener('click',()=>{if(!S||S.stage==='gone')return;const 
 $('album').addEventListener('click',e=>{const b=e.target.closest('[data-alc]');if(!b)return;const a=Mt.album[+b.dataset.alc];if(!a)return;
   makeCard({name:a.n,kind:a.k,stage:'adult',variant:a.v,hat:a.h,l2:vname(a.k,a.v)+' · '+a.y+'살',l3:a.d+' 여행을 떠났어요',badge:'졸업!',file:'pixel-pet-graduate'})});
 $('cardShare').addEventListener('click',()=>{if(cardFile)navigator.share({files:[cardFile],title:'픽셀 친구 키우기',text:'내 펫 좀 봐! worytgame.github.io/pixel-pet'}).catch(()=>{})});
+$('cardSave').addEventListener('click',e=>{
+  if(!window.claude)return;
+  e.preventDefault();
+  if(!dl||!cardBlob){$('cardHint').textContent='여기서는 저장 버튼을 쓸 수 없어요. 이미지를 길게 누르거나 오른쪽 클릭해서 저장해 주세요.';return}
+  dl.save({filename:cardName,data:cardBlob}).then(()=>{$('cardHint').textContent='저장했어요!'}).catch(err=>{const c=err&&err.code;$('cardHint').textContent=c==='declined'?'저장을 취소했어요.':c==='host_unavailable'?'이 앱에서는 저장할 수 없어요. 브라우저나 컴퓨터에서 열어 저장해 주세요.':'저장하지 못했어요. 이미지를 길게 누르거나 오른쪽 클릭해서 저장해 주세요.'});
+});
 $('cardClose').addEventListener('click',()=>{$('modal').hidden=true});
 $('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').hidden=true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modal').hidden)$('modal').hidden=true});
